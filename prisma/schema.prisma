@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Diet {
+  veg
+  jain
+  eggetarian
+  nonveg
+}
+
+enum VegType {
+  veg
+  egg
+  nonveg
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKED_OUT
+  CLEARED
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum AgentConversationState {
+  IDLE
+  UNDERSTANDING
+  CLARIFICATION_REQUIRED
+  DISCOVERY
+  CART_BUILDING
+  CART_PREVIEWED
+  HIGH_VALUE_APPROVAL_REQUIRED
+  FINAL_CONFIRMATION_REQUIRED
+  ORDER_EXECUTION
+  ORDER_COMPLETED
+  ORDER_FAILED
+}
+
+enum AgentMessageRole {
+  user
+  assistant
+  system
+  tool
+}
+
+model User {
+  id            String              @id @default(uuid())
+  email         String              @unique
+  passwordHash  String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  profile       UserProfile?
+  carts         Cart[]
+  orders        Order[]
+  confirmations OrderConfirmation[]
+  agentConversations AgentConversation[]
+
+  @@map("users")
+}
+
+model AgentConversation {
+  id                    String               @id @default(uuid())
+  userId                String
+  state                 AgentConversationState @default(IDLE)
+  intentState           Json                 @default("{}")
+  pendingConfirmationId String?
+  pendingCartFingerprint String?
+  pendingSubtotal       Int?
+  highValueApproved     Boolean              @default(false)
+  geminiPreviousId      String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages              AgentMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("agent_conversations")
+}
+
+model AgentMessage {
+  id             String             @id @default(uuid())
+  conversationId String
+  role           AgentMessageRole
+  content        String
+  intentState    Json?
+  toolMetadata   Json?
+  createdAt      DateTime           @default(now())
+  conversation   AgentConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("agent_messages")
+}
+
+model UserProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  address       String?
+  city          String
+  diet          Diet     @default(veg)
+  allergens     String[] @default([])
+  defaultBudget Int      @default(500)
+  latitude      Float?
+  longitude     Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([city])
+  @@map("user_profiles")
+}
+
+model Restaurant {
+  id          String  @id
+  name        String
+  city        String
+  cuisine     String
+  description String
+  latitude    Float
+  longitude   Float
+  rating      Float
+  openHours   String
+  isOpen      Boolean
+  priceBand   Int
+  dishes      Dish[]
+  carts       Cart[]
+  orders      Order[]
+
+  @@index([city])
+  @@index([isOpen])
+  @@index([city, isOpen])
+  @@map("restaurants")
+}
+
+model Dish {
+  id           String      @id
+  restaurantId String
+  name         String
+  vegType      VegType
+  jainFriendly Boolean
+  spiceLevel   Int
+  allergens    String[]    @default([])
+  price        Int
+  prepMinutes  Int
+  rating       Float
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([restaurantId])
+  @@index([vegType])
+  @@index([jainFriendly])
+  @@index([price])
+  @@map("dishes")
+}
+
+model Cart {
+  id                   String              @id @default(uuid())
+  userId               String
+  restaurantId         String?
+  status               CartStatus          @default(ACTIVE)
+  effectiveBudgetLimit Int
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant           Restaurant?         @relation(fields: [restaurantId], references: [id])
+  items                CartItem[]
+  confirmations        OrderConfirmation[]
+
+  @@index([userId, status])
+  @@index([restaurantId])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  cartId    String
+  dishId    String
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish      Dish     @relation(fields: [dishId], references: [id])
+
+  @@unique([cartId, dishId])
+  @@index([cartId])
+  @@index([dishId])
+  @@map("cart_items")
+}
+
+model Order {
+  id                      String      @id @default(uuid())
+  userId                  String
+  restaurantId            String
+  status                  OrderStatus @default(PLACED)
+  subtotal                Int
+  deliveryAddressSnapshot String?
+  etaMinutes              Int
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+  acceptedAt              DateTime?
+  preparingAt             DateTime?
+  outForDeliveryAt        DateTime?
+  deliveredAt             DateTime?
+  cancelledAt             DateTime?
+  nextTransitionAt        DateTime?
+  user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant              Restaurant  @relation(fields: [restaurantId], references: [id])
+  items                   OrderItem[]
+
+  @@index([userId, createdAt])
+  @@index([status, nextTransitionAt])
+  @@index([restaurantId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String @id @default(uuid())
+  orderId           String
+  dishId            String
+  dishNameSnapshot  String
+  unitPriceSnapshot Int
+  quantity          Int
+  lineTotal         Int
+  order             Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish              Dish   @relation(fields: [dishId], references: [id])
+
+  @@index([orderId])
+  @@index([dishId])
+  @@map("order_items")
+}
+
+model OrderConfirmation {
+  id                 String    @id @default(uuid())
+  userId             String
+  cartId             String
+  confirmationDigest String    @unique
+  cartFingerprint    String
+  total              Int
+  expiresAt          DateTime
+  consumedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cart               Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([cartId, consumedAt])
+  @@map("order_confirmations")
+}

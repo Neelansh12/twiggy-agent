@@ -1,0 +1,28 @@
+{
+  "checkedAt": "2026-12-27",
+  "configuredModelAlias": "gemini-2.5-flash",
+  "providerRouting": "Google documents gemini-2.5-flash as deprecated and automatically routed to gemini-3.5-flash-lite.",
+  "billingTier": "unknown",
+  "currency": "USD",
+  "standard": {
+    "freeTierUsdPerMillionTokens": {
+      "input": 0,
+      "output": 0
+    },
+    "paidTierUsdPerMillionTokens": {
+      "input": 0.3,
+      "cachedInput": 0.03,
+      "output": 2.5
+    },
+    "cacheStorageUsdPerMillionTokensPerHour": 1
+  },
+  "sources": [
+    "https://aistudio.google.com/docs/models/gemini-2.5-flash",
+    "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite"
+  ],
+  "notes": [
+    "These are official listed rates checked on the date above; rates and model routing can change.",
+    "The account billing tier is not available from this application, so actual charges cannot be determined from token usage alone.",
+    "The application currently returns only the final Gemini interaction usage from each tool loop, not usage for every model call."
+  ]
+}

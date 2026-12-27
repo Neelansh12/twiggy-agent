@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "noEmit": false,
+    "sourceMap": true
+  },
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"]
+}
