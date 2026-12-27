@@ -5,7 +5,7 @@ services:
     plan: free
     region: ohio
     branch: main
-    buildCommand: npm ci && npm run prisma:generate && npm run build --workspace=@twiggy-genie/api
+    buildCommand: npm ci --include=dev && npm run prisma:generate && npm run build --workspace=@twiggy-genie/api
     startCommand: npm run start --workspace=@twiggy-genie/api
     healthCheckPath: /api/health
     envVars:

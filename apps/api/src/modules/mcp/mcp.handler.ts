@@ -8,16 +8,26 @@ import { createTwiggyMcpServer } from './mcp.server.js';
 
 function toWebRequest(req: Request): globalThis.Request {
   const protocol = req.protocol || 'http';
-  const host = req.get('host') ?? 'localhost';
+  const host = req.get('host');
+  if (typeof host !== 'string' || host.length === 0 || host.trim() !== host) {
+    throw new AppError(400, 'INVALID_HOST_HEADER', 'A valid Host header is required');
+  }
   const url = `${protocol}://${host}${req.originalUrl}`;
 
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
-    if (value === undefined || key.toLowerCase() === 'content-length') continue;
+    if (key.toLowerCase() === 'content-length' || value === undefined) continue;
     if (Array.isArray(value)) {
-      for (const v of value) headers.append(key, v);
-    } else {
+      for (const headerValue of value) {
+        if (typeof headerValue !== 'string') {
+          throw new AppError(400, 'INVALID_HEADER_VALUE', 'Request header values must be strings');
+        }
+        headers.append(key, headerValue);
+      }
+    } else if (typeof value === 'string') {
       headers.set(key, value);
+    } else {
+      throw new AppError(400, 'INVALID_HEADER_VALUE', 'Request header values must be strings');
     }
   }
 

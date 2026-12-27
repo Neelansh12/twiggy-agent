@@ -1,6 +1,11 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import express from 'express';
+import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+import type { AppEnv } from '../../config/env.js';
+import { errorHandler } from '../../middleware/error.middleware.js';
 import { AppError } from '../../utils/errors.js';
+import { createMcpRouter } from './mcp.handler.js';
 import { createTwiggyMcpServer, MCP_TOOL_NAMES } from './mcp.server.js';
 
 function createMockServices() {
@@ -70,6 +75,30 @@ function createMockServices() {
 }
 
 describe('MCP server (SDK v2 + Zod v4)', () => {
+  it('returns 400 when a required Host header is missing', async () => {
+    const services = createMockServices();
+    const app = express();
+    app.use(
+      '/mcp',
+      createMcpRouter({
+        env: { NODE_ENV: 'production', MCP_ALLOWED_HOSTS: undefined } as AppEnv,
+        requireAuth: (req, _res, next) => {
+          Object.assign(req, {
+            user: { id: 'user-a', email: 'a@test.local', kind: 'eval' as const },
+          });
+          next();
+        },
+        services: services as never,
+      }),
+    );
+    app.use(errorHandler);
+
+    const response = await request(app).post('/mcp').set('Host', '').send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('INVALID_HOST_HEADER');
+  });
+
   it('registers exactly the 8 required snake_case tools with valid JSON schemas', async () => {
     const services = createMockServices();
     const server = createTwiggyMcpServer({
