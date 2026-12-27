@@ -187,3 +187,14 @@ npm run dev:web
 Open `http://localhost:5173`. The web app uses the existing authenticated API and keeps access tokens in memory. Set `VITE_API_URL` only if the API is deployed on a different origin; never use a Vite environment variable for Gemini or MCP secrets.
 
 The application includes login/signup, profile settings, PostgreSQL-backed conversation history, JSON or SSE-compatible Genie chat responses, live MCP tool traces, authenticated cart controls, explicit order confirmation, high-value acknowledgement, order polling, and cancellation.
+
+## Backend Deployment (Render Free)
+
+The root [render.yaml](./render.yaml) defines the API as a Render Node web service on the Free plan. The API uses the existing Neon PostgreSQL `production` branch; do not use the temporary `auth-test` branch for the public service.
+
+1. In Render, create a Blueprint from the `Neelansh12/twiggy-agent` GitHub repository on `main`.
+2. Supply `DATABASE_URL` using the pooled connection string for the Neon `production` branch, and `GEMINI_API_KEY` using a server-side secret. Render generates `JWT_SECRET`.
+3. Wait for the `/api/health` check to pass at `https://twiggy-genie-api-neelansh12.onrender.com`.
+4. Set Vercel's production `VITE_API_URL` to that API origin and redeploy the frontend.
+
+The Render Free web service can sleep after 15 minutes without inbound traffic and may take about a minute to wake. Render documents Free instances as suitable for testing and hobby projects, not production workloads.

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: twiggy-genie-api-neelansh12
+    runtime: node
+    plan: free
+    region: ohio
+    branch: main
+    buildCommand: npm ci && npm run prisma:generate && npm run build --workspace=@twiggy-genie/api
+    startCommand: npm run start --workspace=@twiggy-genie/api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: https://twiggy-agent12.vercel.app
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: MCP_BASE_URL
+        value: https://twiggy-genie-api-neelansh12.onrender.com
+      - key: MCP_ALLOWED_HOSTS
+        value: twiggy-genie-api-neelansh12.onrender.com
