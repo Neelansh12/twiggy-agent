@@ -70,12 +70,20 @@ No confirmation actions are submitted by this evaluator; each result records an 
 
 - Unit suite after assertion fix: 54 tests passed across 9 files.
 - Typecheck and lint passed.
-- Production build: rerun pending; initial attempt collided with the active API process locking Prisma?s Windows DLL.
+- Production build: rerun on 2026-12-28 and passed for API and web workspaces.
 - Full legacy integration suite not run because its setup performs broad database cleanup.
 - Prior focused PostgreSQL confirmation regression passed on auth-test; prior MCP smoke passed 16 checks and discovered exactly 8 tools.
-- Browser signup and profile edit succeeded against the local API; 375px layout had no horizontal overflow; browser storage had no keys.
-- No Render/Vercel deployment configuration or public MCP endpoint was found.
-- SSE source awaits the complete agent call before writing frames; runtime measurement will be recorded separately.
+- Browser signup and profile edit previously succeeded against the local API; 375px layout had no horizontal overflow and browser storage had no keys. A production UI signup also reached the authenticated app during the later audit.
+- Render health returned JSON 200 and Vercel production deployment reached READY after configuring `VITE_API_URL`. Public MCP was not verified.
+- SSE source inspection reconfirmed that frames are written only after the agent call completes; genuine incremental token streaming was not verified.
+
+## Subsequent Production Authentication Audit — 2026-12-28
+
+The recorded 40-intent run above was not repeated; `reports/evaluation-results.json` continues to describe that actual sequential `auth-test` run and its four failed expected checks.
+
+Separate live authentication smoke results: signup 201, login 200, `/api/auth/me` 200, own cart 200, duplicate signup 409 (`EMAIL_EXISTS`), invalid signup 400 (`VALIDATION_ERROR`), and wrong-password login 401 (`INVALID_CREDENTIALS`). The returned user did not expose a password or password hash. Source review confirms bcrypt hashing; the stored hash was not queried directly.
+
+**Production-data caveat:** The live signup checks mistakenly targeted Render production instead of a verified test database. Two synthetic test users remain in that database; no user was deleted. No further write tests should target production.
 
 ## Per-intent Expected vs Actual
 

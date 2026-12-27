@@ -38,8 +38,8 @@ export function createApiRouter(deps: ApiRoutesDeps): Router {
   router.get('/auth/me', deps.requireAuth, deps.authController.me);
   router.patch('/profile', deps.requireAuth, deps.profileController.update);
 
-  // Evaluation token route — intentionally NOT restricted by ordinary auth rate limiter
-  router.post('/eval/token', deps.authController.evalToken);
+  // Each evaluation token creates a database user, so keep this public contract rate-limited.
+  router.post('/eval/token', deps.authRateLimiter, deps.authController.evalToken);
 
   // Protected Phase 4 Genie routes
   router.post('/genie/chat', deps.requireAuth, deps.agentController.chat);

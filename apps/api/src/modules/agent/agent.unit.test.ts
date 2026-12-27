@@ -72,6 +72,11 @@ describe('Phase 4 confirmation gating', () => {
     expect(confirmations.parse('Maybe')).toBe('ambiguous');
     expect(confirmations.parse('Actually, remove the second item')).toBe('negative');
   });
+
+  it('does not treat an affirmative with a requested change as final confirmation', () => {
+    expect(confirmations.parse('Yes, but change the address')).toBe('ambiguous');
+    expect(confirmations.parse('Confirm, remove the second item')).toBe('ambiguous');
+  });
 });
 
 describe('Phase 4 intent preservation', () => {

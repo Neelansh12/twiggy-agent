@@ -8,6 +8,21 @@ Audit date: 2026-12-27
 - Status: **NEEDS MAJOR WORK**
 - Original findings: 1 P0, 11 P1, 6 P2
 
+### Current production audit update — 2026-12-28
+
+This update supersedes stale deployment, evaluation, and authentication statements in the 2026-12-27 baseline sections below. The original score remains historical and has not been recalculated.
+
+- **Signup root cause:** Vercel production had no `VITE_API_URL`, so the web app called its own Vercel origin rather than Render. The frontend bundle now contains the Render API origin.
+- **Vercel:** `VITE_API_URL` is set for production and deployment `dpl_7Mf4FxXpFDR16R8p5NLa62ecwbaU` reached `READY`; `https://twiggy-agent12.vercel.app` serves the app.
+- **Render:** `/api/health` returned JSON 200 and CORS preflight from the Vercel origin returned 204. Render logs and the configured Neon branch could not be inspected because Render MCP access was unauthorized.
+- **Live authentication checks:** React signup reached the authenticated application. A separate fresh API test returned signup 201, login 200, authenticated profile 200, own cart 200, duplicate signup 409 (`EMAIL_EXISTS`), invalid signup 400 (`VALIDATION_ERROR`), and wrong-password login 401 (`INVALID_CREDENTIALS`). The returned user contained neither password nor password hash; source review confirms bcrypt hashing. No database query was made to inspect the stored hash.
+- **Production-data deviation:** Those two signup smoke tests were mistakenly sent to the live Render service instead of a verified test database. Two synthetic test users were created and remain; no users were deleted. Do not run further write tests against production.
+- **Code remediations:** Positive confirmation parsing now requires a complete affirmative phrase, rejecting affirmatives that include cart changes. The public evaluation-token route now uses the existing auth rate limiter. These changes pass unit tests, typecheck, lint, and build; confirm their Render deployment before treating them as live.
+- **Current checks:** `npm run test:unit` passed 56/56; API typecheck, repository lint, and `npm run build` passed. The recorded 40-intent run remains 36/40 on `auth-test`; the four failures and expected-versus-actual details are in the evaluation report.
+- **Still unresolved:** Four high-severity findings remain in the full npm audit tree. Prisma was not upgraded, honoring the earlier instruction. The integration suites with unscoped cleanup were not run. Public MCP, cross-user order access, and live incremental SSE were not verified.
+
+See [PRODUCTION_AUDIT.md](../PRODUCTION_AUDIT.md) and [PRODUCTION_FIX_REPORT.md](../PRODUCTION_FIX_REPORT.md) for evidence and follow-up items.
+
 ### Verified remediation update — 2026-12-27
 
 The following findings from this baseline have since been addressed and locally verified:
@@ -29,7 +44,7 @@ Latest verification:
 - A live ₹3,430 Genie workflow required a separate high-value acknowledgement and final confirmation before placement; its order was cancelled. Tracking was not separately checked for that high-value order.
 - All live database activity used `auth-test`; production was not modified. Test evaluation users and cancelled test orders remain on that isolated branch.
 
-The 40-intent evaluation and browser E2E suite have not been run. The full legacy integration suite was not run because its setup performs broad database cleanup; only the focused, non-destructive PostgreSQL regression was run. Genuine incremental SSE and deployment/public verification remain outstanding. The baseline score and checklist below are historical and must not be interpreted as a newly calculated readiness score.
+The 40-intent evaluation was subsequently run sequentially on `auth-test` and is recorded in `reports/evaluation-report.md` (36/40 expected checks passed). A complete browser E2E suite has not been run. The full legacy integration suite was not run because its setup performs broad database cleanup. Genuine incremental SSE and public MCP verification remain outstanding. The baseline score and checklist below are historical and must not be interpreted as a newly calculated readiness score.
 
 ### Three biggest strengths
 
@@ -43,7 +58,7 @@ The 40-intent evaluation and browser E2E suite have not been run. The full legac
 2. Gemini and the complete AI-to-MCP ordering workflow remain live-unverified.
 3. The 40-intent evaluator has no executed success results, and no browser E2E suite was found.
 
-## 2. Rubric Scorecard
+## 2. Original Rubric Scorecard (Historical)
 
 | Category | Maximum | Awarded | Status | Evidence and deductions |
 |---|---:|---:|---|---|
@@ -57,7 +72,7 @@ The 40-intent evaluation and browser E2E suite have not been run. The full legac
 | Documentation and reproducibility | 5 | 4 | PARTIAL | README, architecture and security documentation exist. Deployment and current evaluation status need correction. |
 | **TOTAL** | **100** | **65** | **NEEDS MAJOR WORK** | |
 
-## 3. Requirement-by-Requirement Checklist
+## 3. Original Requirement Checklist (Historical)
 
 | Requirement | Status | Evidence | Missing | Priority |
 |---|---|---|---|---|
@@ -253,7 +268,7 @@ Findings:
 - Description:
   Reports still describe MCP and backend work as blocked despite a previous live MCP smoke pass.
 
-## 6. Test and Evaluation Results
+## 6. Test and Evaluation Results (Baseline Snapshot)
 
 | Command or activity | Actual result |
 |---|---|
@@ -266,12 +281,12 @@ Findings:
 | `curl /api/health` | Passed with `{"status":"ok"}` |
 | MCP smoke | Previously passed all 16 checks |
 | `npm run test:integration` | Not executed; dedicated test database unavailable |
-| 40-intent runner | No successful evidence; existing report records all 40 blocked |
+| 40-intent runner | Later run sequentially on `auth-test`: 40 executed, 36 passed, 4 expected checks failed; see the evaluation report |
 | Browser E2E | Not executed; no Playwright or Cypress suite found |
 | Live Gemini full-order test | Not executed |
-| Public deployment test | Not executed |
+| Public deployment test | Vercel production deployment and Render health/CORS verified; public MCP not verified |
 
-### Evaluation coverage
+### Evaluation coverage (baseline snapshot)
 
 - Supplied intents: 40
 - Intents executed: 0 evidenced in the audit
@@ -302,7 +317,7 @@ Findings:
 | `AGENT_MAX_TOOL_ROUNDS` | Agent | Yes | No | Fine |
 | `AGENT_TIMEOUT_MS` | Agent | Yes | No | Fine |
 | `MCP_ALLOWED_HOSTS` | MCP transport | Yes | No | Set public backend hostname |
-| `VITE_API_URL` | Frontend | Missing/optional | No | Set only for cross-origin deployment |
+| `VITE_API_URL` | Frontend | Present in Vercel production | No | Keep set to the Render API origin |
 | `RENDER` | Render | Missing | No | Platform-provided |
 | `VERCEL` | Vercel | Missing | No | Optional platform detection |
 
@@ -320,20 +335,21 @@ Findings:
 
 ### Render
 
-- Configured: No
+- Configured: Yes (`render.yaml` and existing service)
 - Backend start script: Exists
-- Health endpoint: Exists
-- Public verification: No
-- Remaining: service config, secrets, CORS, MCP host and HTTPS
+- Health endpoint: JSON 200
+- CORS preflight: 204 for the Vercel production origin
+- Public MCP: Not verified
+- Remaining: verify configured Neon branch and inspect deployment logs when Render access is restored
 
 ### Vercel
 
-- Configured: No
+- Configured: Yes
 - Frontend build: Passed
-- Public verification: No
-- Remaining: project setup, API URL and CORS configuration
+- Public verification: production site and bundle verified; API origin is embedded
+- Remaining: monitor API availability and complete public MCP/browser ordering verification
 
-## 9. Remaining Work — Prioritised
+## 9. Original Remaining Work — Prioritised (Historical)
 
 | Order | Priority | Task | Exact files | Expected result | Verification |
 |---|---|---|---|---|---|
@@ -397,11 +413,11 @@ Findings:
 - [ ] Normal frontend confirmation flow fixed
 - [ ] Complete frontend order preview
 - [ ] Genuine incremental SSE
-- [ ] 40-intent execution
+- [x] 40-intent execution (36/40 expected checks passed; four documented failures remain)
 - [ ] 25+ E2E scenarios
 - [ ] Dedicated test database
-- [ ] Render deployment
-- [ ] Vercel deployment
+- [x] Render deployment and health/CORS smoke (Neon branch and logs unverified)
+- [x] Vercel deployment and API-origin configuration
 - [ ] Public HTTPS MCP verification
 - [ ] Fresh evaluation reports
 - [x] Security documentation
@@ -409,7 +425,7 @@ Findings:
 
 ## 12. Final Verdict
 
-1. Is the project functionally complete? **No; evaluation, browser E2E and deployment evidence remain outstanding.**
+1. Is the project functionally complete? **No; four evaluation checks remain failed, a full browser E2E suite and public MCP verification remain outstanding.**
 2. Is the MCP implementation genuinely functional? **Yes locally; the latest official MCP smoke passed all 16 checks.**
 3. Can the Genie agent complete an order using MCP? **Yes locally; normal and high-value workflows completed through Gemini and MCP and were cancelled on `auth-test`. Tracking was explicitly checked in the normal-value workflow and MCP smoke.**
 4. Are all eight tools usable and correctly authenticated? **All eight were discovered locally; authentication and ownership checks passed. Public verification remains outstanding.**
@@ -418,11 +434,11 @@ Findings:
 7. Is the database deployment-ready? **Neon data and migrations are ready; test/public separation needs completion.**
 8. Is the project ready for hidden evaluation? **No.**
 9. Five most important next actions:
-   1. Repair and run the evaluator against all 40 supplied intents with actual constraint and confirmation checks.
-   2. Add browser E2E coverage for auth, preview, high-value approval, tracking and cancellation.
-   3. Replace batch-after-completion SSE with genuine incremental model/tool events, or explicitly document that limitation.
-   4. Route cart edits through the required agent/MCP flow and test the UX.
-   5. Configure and verify public Render/Vercel deployment without using production for tests.
+   1. Confirm the latest API source changes have deployed to Render and verify the Render `DATABASE_URL` points to Neon `production`.
+   2. Investigate the four failed expected checks in the recorded 40-intent evaluation without weakening backend constraints.
+   3. Add safe, isolated browser/integration tests for auth, ownership, preview, high-value approval, tracking and cancellation.
+   4. Verify the public MCP endpoint with read-only calls and a test-database identity.
+   5. Approve and remediate the four high-severity dependency findings; do not upgrade Prisma without revalidating compatibility.
 10. What can safely be left out temporarily?
     - Restaurant-name search can wait until core confirmation and live-agent validation are complete.
     - Cosmetic UI refinements.

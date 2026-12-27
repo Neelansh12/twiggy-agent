@@ -7,11 +7,8 @@ export class ConfirmationService {
       /^(no|nah|wait|cancel|stop|actually\b|change\b|remove\b|don'?t\b|neither\b)/;
     if (negativePattern.test(normalized)) return 'negative';
 
-    const exactPositive = /^(yes|confirm|confirmed|proceed|go ahead|place it|place the order|order it)$/;
-    if (exactPositive.test(normalized)) return 'positive';
-
     const positivePhrase =
-      /^(yes[, ]|confirm[, ]|confirmed[, ]|go ahead and order|please place|place (it|the order)\b|order (it|now)\b)/;
+      /^(yes|confirm|confirmed|proceed|go ahead|place it|place the order|order it|yes[, ]+please|yes[, ]+(place it|place the order|order it)|go ahead and order( it)?|please place (it|the order)|place (it|the order)( now)?|order (it|now))$/;
     if (positivePhrase.test(normalized)) return 'positive';
 
     return 'ambiguous';
